@@ -58,6 +58,8 @@ node bin/spikecut.ts run video.mp4 --chat chat.jsonl --words words.json
 
 For captions without transcribing hours of video, leave out `--words` and set `transcribe.command` in the config. Only the chosen moments are transcribed.
 
+The default model, `turbo`, downloads 1.6 GB once and uses 2 to 3.5 GB of RAM while it runs. `WHISPER_MODEL=small` needs about 1 GB, but over game audio it made up whole phrases in our Portuguese tests. Set `WHISPER_LANGUAGE` if you know the language.
+
 ## Live channels
 
 ```sh
@@ -72,7 +74,7 @@ docker compose up -d
 | `twitchChat` | Twitch channel whose chat to read. Anonymous and read-only. Optional |
 | `quality` | streamlink quality. Default `best` |
 
-spikecut waits for the channel to go live, keeps the last 20 minutes on disk and cuts each moment about 40 seconds after it ends. The buffer takes roughly 1 GB per channel at 1080p.
+spikecut waits for the channel to go live, keeps the last 20 minutes on disk and cuts each moment about 40 seconds after it ends. The buffer takes about 500 MB per channel at 720p and 1 GB at 1080p.
 
 Outside Docker, `pip install streamlink` and run `node bin/spikecut.ts watch`.
 
@@ -96,13 +98,13 @@ Everything is counted in 5-second windows and compared with **that same stream's
 
 | Signal | Fires when | Can start a clip alone? |
 |---|---|---|
-| Laughter | A wave of "haha", "lol", "kkkk", "jajaja" or laugh emotes lasting 10 s or more | Yes |
+| Laughter | A burst of "haha", "lol", "kkk", "jajaja" or laugh emotes across two windows or more | Yes |
 | Loudness | The audio jumps about 8 dB above its usual level | Yes |
 | Speech | Reaction phrases pile up (`lexicon`) | Yes |
 | Hype | "wow", "gg", "clutch" in chat | Only with `"hype": 1` |
 | Chat volume | Many more messages than usual | No, it only adds to another signal |
 
-The strongest signal sets the score, and each one that agrees adds to it. The clip starts 20 seconds before the reaction, because a punchline without its setup is just noise. Nearby moments are merged.
+The strongest signal sets the score, and each one that agrees adds to it. The clip starts 20 seconds before the reaction, because a punchline without its setup is just noise. Nearby moments are merged. With a transcript, both cuts then move up to 8 seconds to the edge of a sentence.
 
 **No clips?** The first two minutes are only used to learn what is normal. For short videos, lower `detector.warmupWindows` (24 windows = 2 minutes). If the picks are weak, raise `clips.minScore`. Every threshold, with the reason behind it, is in [`src/fusion.ts`](src/fusion.ts), and anything there can be set under `detector`.
 
@@ -126,8 +128,34 @@ Finished clips go to `data/outbox`, one folder each. spikecut does not post to s
 
 Only clip streams you own or have permission to use, and follow the platform's rules.
 
+## What we tested
+
+In December 2026, on real Brazilian streams. Small numbers, so read them as a first look, not a benchmark.
+
+**Quality.** Two 30-minute stretches of recorded Twitch streams, 480p, with their original chat: one GTA stream (1,418 messages) and one reaction stream (2,786 messages). Picks were judged from frames, transcript and chat, not by watching with sound, and not by an audience.
+
+| | Clips | Worth keeping | Notes |
+|---|---|---|---|
+| GTA stream | 3 | 2 | The dud was chat laughing at its own joke |
+| Reaction stream | 5 | 5 | Two are neighbouring parts of the same bit |
+
+- Of the five strongest spikes it skipped in each stream, two in total were good moments. Both made chat laugh for less than 10 seconds.
+- No clip started or ended in the middle of a sentence, judging by the transcript.
+- Portuguese captions were readable, but names, slang and words under loud game audio still come out wrong. Read them before posting.
+
+**Live.** Two real morning streams, one for about 20 minutes (outside Docker, with a small stand-in for streamlink) and one for 24 minutes with the Docker setup above. Capture and chat stayed connected and memory stayed flat, but **neither produced a clip**. Both chats were quiet: the busier one had about 25 messages a minute and never more than 4 laughs in 5 seconds, and the detector asks for 5. So cutting a clip during a real stream has only been tested with a synthetic video played in real time.
+
+**Cost.** On 4 cores of a busy home server, capturing a 720p60 channel used about 2% of one core and 100 MB of RAM. Each clip then took about 90 seconds to transcribe and render, with the 2 to 3.5 GB of RAM mentioned above while the model runs.
+
+**Not tested.** Sessions longer than 30 minutes, several busy channels at once, macOS and Windows.
+
 ## Good to know
 
+- It is a first cut, not an editor. Expect 35 to 80 second clips that a person still picks from and trims.
+- Chat is what makes it work. In all our real streams, loudness alone opened no clip: streamers speak at a steady level over game audio.
+- In a quiet chat (under about 30 messages a minute), expect few clips or none.
+- `fit` leaves the facecam tiny on a phone. For most streams, set up `stack` once per channel.
+- Live chat is not saved. To run a recording again with its chat, you need your own log.
 - Files in `data/clips` and `data/outbox` are never deleted for you.
 - Built-in live chat is Twitch only. For other sites, live detection uses loudness.
 - In live mode, speech is used for captions but not for detection.
@@ -140,7 +168,7 @@ These come from running a private, much bigger version of this on real live stre
 
 - **Relative beats absolute.** A fixed "50 messages" threshold is wrong for every channel but one.
 - **Chat volume is a poor judge.** Giveaways, raids and polls spike it too. Moments opened by laughter were kept far more often, so volume only reinforces.
-- **One bar is noise.** A real joke keeps chat laughing for three windows or more.
+- **One window is noise, two are a laugh.** Asking for three threw away the best scares and deaths, which are short.
 - **Cut wide.** Most bad clips were good moments that started too late.
 - **Copy, don't re-encode, the live buffer.** Capture costs almost no CPU, and the encoder only runs for what was picked.
 - **Captions follow the voice.** Text disappears 150 ms after the word ends. Captions left hanging over silence look broken.

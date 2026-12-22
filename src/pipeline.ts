@@ -2,8 +2,8 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { wordsIn } from './captions.ts';
 import type { Config } from './config.ts';
-import type { Moment, Word } from './detect.ts';
-import { run } from './proc.ts';
+import { SNAP_MS, snapToSpeech, type Moment, type Word } from './detect.ts';
+import { duration, run } from './proc.ts';
 import type { Publisher } from './publish.ts';
 import { renderClip } from './render.ts';
 
@@ -40,19 +40,27 @@ export async function transcribe(command: string, source: string, startS: number
 
 export type Result = { moment: Moment; clip: string; verdict?: Verdict; published: string[]; skipped?: string };
 
-/** Render one moment, ask the judge (if any), publish. Captions come from `words` (source time) or from the transcriber. */
-export async function processMoment(source: string, m: Moment, cfg: Config, publishers: Publisher[], opts: { channel: string; origin?: string; outDir: string; words?: Word[]; title?: string; offsetMs?: number }): Promise<Result> {
+/** Move the cuts to sentence edges, render, ask the judge (if any), publish. Captions come from `words` (source time) or from the transcriber. */
+export async function processMoment(source: string, found: Moment, cfg: Config, publishers: Publisher[], opts: { channel: string; origin?: string; outDir: string; words?: Word[]; title?: string; offsetMs?: number }): Promise<Result> {
   const outDir = resolve(opts.outDir);
   await mkdir(outDir, { recursive: true });
+  const off = opts.offsetMs ?? 0; // where `source` starts on the moment's timeline (live: the extracted buffer does not start at 0)
+  // hear a little more than the cut on both sides, to know where the sentences begin and end
+  const from = Math.max(off, found.startMs - SNAP_MS);
+  const to = Math.min(off + (await duration(source)) * 1000, found.endMs + SNAP_MS);
+  const heard = opts.words
+    ?? (cfg.transcribe.command
+      ? await transcribe(cfg.transcribe.command, source, (from - off) / 1000, (to - off) / 1000, join(outDir, `${found.id}.wav`))
+        .then((ws) => ws.map((w) => ({ w: w.w, s: w.s + from, e: w.e + from })))
+        .catch((e) => { console.error(`${found.id}: no captions, ${(e as Error).message}`); return undefined; }) // a live moment cannot be captured again: better without captions than lost
+      : undefined);
+  const m = heard ? snapToSpeech(found, heard.filter((w) => w.s >= from && w.e <= to)) : found;
+  const words = heard && wordsIn(heard, m.startMs, m.endMs);
+  const startS = (m.startMs - off) / 1000;
+  const endS = (m.endMs - off) / 1000;
   const clip = join(outDir, `${m.id}.mp4`);
   const momentFile = join(outDir, `${m.id}.json`);
   await writeFile(momentFile, JSON.stringify(m, null, 2) + '\n');
-  const off = opts.offsetMs ?? 0; // where `source` starts on the moment's timeline (live: the extracted buffer does not start at 0)
-  const startS = (m.startMs - off) / 1000;
-  const endS = (m.endMs - off) / 1000;
-  const words = opts.words ? wordsIn(opts.words, m.startMs, m.endMs)
-    : cfg.transcribe.command ? await transcribe(cfg.transcribe.command, source, startS, endS, join(outDir, `${m.id}.wav`)).catch((e) => { console.error(`${m.id}: no captions, ${(e as Error).message}`); return undefined; }) // a live moment cannot be captured again: better without captions than lost
-    : undefined;
   let title = opts.title;
   let verdict: Verdict | undefined;
   const render = () => renderClip(source, startS, endS, clip, { ...cfg.render, title, words });

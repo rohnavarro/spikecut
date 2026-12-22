@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { watchTwitchChat } from './chat.ts';
 import { detectorOptions, type Channel, type Config } from './config.ts';
-import { toMoment } from './detect.ts';
+import { SNAP_MS, toMoment } from './detect.ts';
 import { findPeaks, MERGE_GAP_MS, mergePeaks, windows, wordsRegex, type Msg } from './fusion.ts';
 import { LOUDNESS_FILTER, parseLoudness } from './loudness.ts';
 import { processMoment } from './pipeline.ts';
@@ -103,7 +103,7 @@ export async function captureOnce(ch: Channel, cfg: Config, publishers: Publishe
       if (done.some((d) => p.peakMs >= d.from && p.peakMs <= d.to) || (!final && !over) || p.score < cfg.clips.minScore || p.startMs < keepAfter) continue;
       done.push({ from: p.startMs, to: p.endMs });
       const m = { ...toMoment(p, nowMs), id: `${ch.name}-${Math.round(p.peakMs / 1000)}` };
-      const parts = segs.filter((x) => x.end * 1000 > m.startMs && x.start * 1000 < m.endMs);
+      const parts = segs.filter((x) => x.end * 1000 > m.startMs - SNAP_MS && x.start * 1000 < m.endMs + SNAP_MS); // room to move the cut to a sentence edge
       if (!parts.length) continue;
       const list = join(dir, `${m.id}.txt`);
       const raw = join(dir, `${m.id}.raw.mp4`);

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { buildAss, wordsIn } from '../src/captions.ts';
 import { parsePrivmsg } from '../src/chat.ts';
 import { DEFAULT_CONFIG } from '../src/config.ts';
-import { findMoments, speechHits } from '../src/detect.ts';
+import { findMoments, snapToSpeech, speechHits } from '../src/detect.ts';
 import { defaults, findPeaks, isLaugh, lexiconRegex, mergePeaks, robustZ, windows, type Msg, type Peak } from '../src/fusion.ts';
 import { parseLoudness } from '../src/loudness.ts';
 import { videoGraph } from '../src/render.ts';
@@ -43,6 +43,14 @@ test('a wave of laughter in chat opens a peak; chat volume alone does not', () =
   assert.equal(peaksOf(spam).length, 0);
 });
 
+test('a short burst of laughter is enough, a single window is not', () => {
+  const base: Msg[] = [];
+  for (let t = 0; t < 6 * MIN; t += 2500) base.push({ t, user: `u${t % 7}`, text: 'bom dia' });
+  const burst = (ms: number) => { const c = base.slice(); for (let t = 4 * MIN; t < 4 * MIN + ms; t += 500) c.push({ t, user: `v${t % 13}`, text: 'kkk' }); return findPeaks(windows(c.sort((a, b) => a.t - b.t), 0, 6 * MIN)); };
+  assert.equal(burst(9_000).length, 1);
+  assert.equal(burst(4_500).length, 0);
+});
+
 test('robust z ignores a quiet series and its floor', () => {
   assert.equal(robustZ(5, []), 0);
   assert.ok(robustZ(-8, [-45, -45, -45], 2) > 15);
@@ -57,8 +65,8 @@ test('nearby peaks merge into one moment', () => {
 });
 
 test('laugh detection across languages', () => {
-  for (const t of ['kkkkkk', 'HAHAHA', 'jajaja', 'lol', 'rsrsrs', '😂']) assert.ok(isLaugh(t), t);
-  for (const t of ['ok', 'look', 'hello']) assert.ok(!isLaugh(t), t);
+  for (const t of ['kkkkkk', 'kkk', 'HAHAHA', 'jajaja', 'lol', 'rsrsrs', '😂']) assert.ok(isLaugh(t), t);
+  for (const t of ['ok', 'k', 'look', 'bookkeeper', 'hello']) assert.ok(!isLaugh(t), t);
 });
 
 test('parsers: loudness log, Twitch IRC, ffmpeg segment list', () => {
@@ -84,6 +92,16 @@ test('captions: blocks of 3, spoken word highlighted, no punctuation or ASS inje
 test('spoken phrases are found across words, with word boundaries', () => {
   const words = 'well oh my god that was unholy and insane'.split(' ').map((w, i) => ({ w, s: i * 1000, e: i * 1000 + 500 }));
   assert.deepEqual(speechHits(words, lexiconRegex()), [{ t: 1000, text: 'oh my god' }, { t: 8000, text: 'insane' }]);
+});
+
+test('cuts move to sentence edges, and stay put in silence', () => {
+  const say = (at: number, text: string) => text.split(' ').map((w, i) => ({ w, s: at + i * 400, e: at + i * 400 + 380 }));
+  const words = [...say(18_000, 'eu tava vindo pela rua e aí do nada'), ...say(30_000, 'caiu tudo.'), ...say(38_800, 'não acredito que isso aconteceu. pois é')];
+  const m = { id: 'm', startMs: 20_000, endMs: 40_000, peakMs: 31_000, score: 1, why: [] };
+  assert.deepEqual([snapToSpeech(m, words).startMs, snapToSpeech(m, words).endMs], [17_850, 38_800 + 4 * 400 + 380 + 200]);
+  const quiet = { ...m, startMs: 25_000, endMs: 35_000 };
+  assert.deepEqual(snapToSpeech(quiet, words), quiet);
+  assert.deepEqual(snapToSpeech(m, []), m);
 });
 
 test('the title is an ASS line of its own, and cannot inject tags', () => {

@@ -58,6 +58,8 @@ node bin/spikecut.ts run video.mp4 --chat chat.jsonl --words words.json
 
 Para ter legenda sem transcrever horas de vídeo, não passe `--words` e preencha `transcribe.command` na configuração. Só os momentos escolhidos são transcritos.
 
+O modelo padrão, `turbo`, baixa 1,6 GB uma vez e usa de 2 a 3,5 GB de RAM enquanto roda. Com `WHISPER_MODEL=small` basta cerca de 1 GB, mas em cima do som do jogo ele inventou frases inteiras nos nossos testes em português. Para live brasileira, use `WHISPER_LANGUAGE=pt`.
+
 ## Canais ao vivo
 
 ```sh
@@ -72,7 +74,7 @@ docker compose up -d
 | `twitchChat` | Canal da Twitch cujo chat será lido. Anônimo, só leitura. Opcional |
 | `quality` | Qualidade no streamlink. Padrão: `best` |
 
-O spikecut espera o canal entrar ao vivo, guarda os últimos 20 minutos em disco e corta cada momento uns 40 segundos depois que ele acaba. Esse buffer ocupa por volta de 1 GB por canal em 1080p.
+O spikecut espera o canal entrar ao vivo, guarda os últimos 20 minutos em disco e corta cada momento uns 40 segundos depois que ele acaba. Esse buffer ocupa cerca de 500 MB por canal em 720p e 1 GB em 1080p.
 
 Fora do Docker, `pip install streamlink` e rode `node bin/spikecut.ts watch`.
 
@@ -96,13 +98,13 @@ Tudo é contado em janelas de 5 segundos e comparado com **a última hora daquel
 
 | Sinal | Dispara quando | Abre um corte sozinho? |
 |---|---|---|
-| Risada | Onda de "kkkk", "haha", "lol", "jajaja" ou emotes de riso por 10 s ou mais | Sim |
+| Risada | Rajada de "kkk", "haha", "lol", "jajaja" ou emotes de riso em duas janelas ou mais | Sim |
 | Volume do áudio | O som sobe uns 8 dB acima do normal | Sim |
 | Fala | Frases de reação se acumulam (`lexicon`) | Sim |
 | Empolgação | "vamo", "gg", "absurdo" no chat | Só com `"hype": 1` |
 | Movimento do chat | Bem mais mensagens que o normal | Não, só reforça outro sinal |
 
-O sinal mais forte define a nota, e cada um que concorda soma. O corte começa 20 segundos antes da reação, porque piada sem preparação é só barulho. Momentos próximos são unidos.
+O sinal mais forte define a nota, e cada um que concorda soma. O corte começa 20 segundos antes da reação, porque piada sem preparação é só barulho. Momentos próximos são unidos. Com transcrição, os dois cortes ainda andam até 8 segundos para cair no começo ou no fim de uma frase.
 
 **Não saiu nada?** Os dois primeiros minutos servem só para aprender o que é normal. Em vídeos curtos, diminua `detector.warmupWindows` (24 janelas = 2 minutos). Se as escolhas estiverem fracas, aumente `clips.minScore`. Todos os limites, com o motivo de cada um, estão em [`src/fusion.ts`](src/fusion.ts), e qualquer um pode ser trocado em `detector`.
 
@@ -132,8 +134,34 @@ Os clipes prontos ficam em `data/outbox`, uma pasta para cada. O spikecut não p
 
 Corte só lives suas ou que você tenha permissão para usar, e respeite as regras da plataforma.
 
+## O que foi testado
+
+Em dezembro de 2026, com lives brasileiras de verdade. Os números são pequenos: leia como primeira impressão, não como benchmark.
+
+**Qualidade.** Dois trechos de 30 minutos de lives gravadas da Twitch, em 480p, com o chat original: uma de GTA (1.418 mensagens) e uma de react (2.786 mensagens). Os clipes foram avaliados por quadros, transcrição e chat, não assistindo com som nem com público.
+
+| | Clipes | Valem a pena | Observação |
+|---|---|---|---|
+| Live de GTA | 3 | 2 | No que não serve, o chat ria de uma piada dele mesmo |
+| Live de react | 5 | 5 | Dois são partes vizinhas da mesma brincadeira |
+
+- Dos cinco maiores picos que ele pulou em cada live, dois no total eram bons momentos. Nos dois, o chat riu por menos de 10 segundos.
+- Nenhum clipe começou ou terminou no meio de uma frase, pela transcrição.
+- A legenda em português dá para ler, mas nomes, gírias e palavras debaixo do som do jogo ainda saem errados. Leia antes de postar.
+
+**Ao vivo.** Duas lives reais de manhã, uma por uns 20 minutos (fora do Docker, com um pequeno substituto do streamlink) e outra por 24 minutos com o Docker como descrito acima. A captura e o chat ficaram conectados e a memória ficou estável, mas **nenhuma gerou clipe**. Os dois chats eram parados: o mais ativo tinha umas 25 mensagens por minuto e nunca passou de 4 risadas em 5 segundos, e o detector pede 5. Ou seja, cortar um clipe durante uma live real só foi testado com um vídeo sintético tocado em tempo real.
+
+**Consumo.** Em 4 núcleos de um servidor doméstico ocupado, capturar um canal em 720p60 usou cerca de 2% de um núcleo e 100 MB de RAM. Depois, cada clipe levou uns 90 segundos para transcrever e renderizar, com os 2 a 3,5 GB de RAM citados acima enquanto o modelo roda.
+
+**Não testado.** Sessões com mais de 30 minutos, vários canais movimentados ao mesmo tempo, macOS e Windows.
+
 ## Bom saber
 
+- É um primeiro corte, não um editor. Espere clipes de 35 a 80 segundos, que uma pessoa ainda escolhe e apara.
+- Quem faz funcionar é o chat. Em todas as lives reais, o volume sozinho não abriu nenhum corte: o streamer fala num nível constante por cima do jogo.
+- Com chat parado (menos de umas 30 mensagens por minuto), espere poucos clipes ou nenhum.
+- `fit` deixa a webcam minúscula no celular. Na maioria das lives, vale configurar o `stack` uma vez por canal.
+- O chat ao vivo não é salvo. Para rodar de novo uma gravação com o chat, você precisa do seu próprio registro.
 - Os arquivos em `data/clips` e `data/outbox` nunca são apagados sozinhos.
 - O chat ao vivo embutido é só o da Twitch. Em outros sites, a detecção ao vivo usa o volume do áudio.
 - Ao vivo, a fala vira legenda, mas não entra na detecção.
@@ -146,7 +174,7 @@ Vieram de rodar uma versão particular, bem maior, em lives de verdade:
 
 - **Relativo ganha de absoluto.** Um limite fixo de "50 mensagens" está errado para todos os canais, menos um.
 - **Movimento do chat julga mal.** Sorteio, raid e enquete também fazem o chat disparar. Momentos abertos por risada foram aproveitados muito mais, então o movimento só reforça.
-- **Uma barra só é ruído.** Piada boa mantém o chat rindo por três janelas ou mais.
+- **Uma janela é ruído, duas são risada.** Exigir três jogava fora os melhores sustos e mortes, que são curtos.
 - **Corte com folga.** A maioria dos clipes ruins era um momento bom que começou tarde demais.
 - **O buffer ao vivo é copiado, não recodificado.** Capturar quase não gasta CPU, e o encoder só trabalha no que foi escolhido.
 - **A legenda acompanha a voz.** O texto some 150 ms depois da palavra. Legenda parada no silêncio parece defeito.

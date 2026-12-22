@@ -20,8 +20,8 @@ export type Peak = { openMs: number; startMs: number; endMs: number; peakMs: num
 const escape = (w: string) => w.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const WORD = (alt: string) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${alt})(?![\\p{L}\\p{N}])`, 'iu');
 
-/** Laughter in chat, in a few languages: "kkkk", "hahaha", "jajaja", "rsrs", "lol", "lmao", common laugh emotes. */
-const LAUGH = /k{4,}|(?:ha){3,}|(?:ja){3,}|(?:rs){2,}|\blol\b|\blmao\b|\brofl\b|omegalul|\blul\b|kekw|😂|🤣/iu;
+/** Laughter in chat, in a few languages: "kkk", "hahaha", "jajaja", "rsrs", "lol", "lmao", common laugh emotes. */
+const LAUGH = /k{3,}|(?:ha){3,}|(?:ja){3,}|(?:rs){2,}|\blol\b|\blmao\b|\brofl\b|omegalul|\blul\b|kekw|😂|🤣/iu;
 export const isLaugh = (text: string) => LAUGH.test(text);
 
 /** "Something awesome happened" chat words. Only opens a peak when `hype` is on. */
@@ -51,7 +51,7 @@ export const defaults = {
   minHype: 5,
   volumeOpens: 0, // 1 = a jump in chat volume can open a peak by itself (otherwise it only reinforces another signal)
   laughOnly: 0, // 1 = only laughter opens a peak; everything else just adds to one
-  minLaughBars: 3, // a laugh peak needs this many consecutive windows above average: a real joke lasts 10 s+
+  minLaughBars: 2, // a laugh peak needs this many consecutive windows above average: one lone window is noise, but the best scares and deaths are short bursts
   laughBarMin: 3,
   minLaughShare: 0.3, // laughing messages / all messages in the window: works for small and big chats alike
   minHits: 2,

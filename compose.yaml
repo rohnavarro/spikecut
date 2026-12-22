@@ -12,7 +12,7 @@ services:
       HOME: /tmp
       HF_HOME: /work/data/models # the speech model is downloaded once
       SPIKECUT_DATA_DIR: ${SPIKECUT_DATA_DIR:-data}
-      WHISPER_MODEL: ${WHISPER_MODEL:-small}
+      WHISPER_MODEL: ${WHISPER_MODEL:-turbo}
       WHISPER_LANGUAGE: ${WHISPER_LANGUAGE:-}
       WHISPER_THREADS: ${WHISPER_THREADS:-4}
     volumes:

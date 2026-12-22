@@ -58,7 +58,7 @@ if (cmd === 'find' || cmd === 'run') {
   const publishers = makePublishers(cfg.publishers, cfg.dataDir);
   for (const m of moments) {
     const r = await processMoment(video, m, cfg, publishers, { channel: name, outDir: values.out ?? join(cfg.dataDir, 'clips', name), words, title: values.title });
-    console.log(`${m.id}  ${(m.startMs / 1000).toFixed(1)}-${(m.endMs / 1000).toFixed(1)} s  score ${m.score}  [${m.why.join(', ')}]  ${r.skipped ?? r.published.join('; ')}`);
+    console.log(`${m.id}  ${(r.moment.startMs / 1000).toFixed(1)}-${(r.moment.endMs / 1000).toFixed(1)} s  score ${m.score}  [${m.why.join(', ')}]  ${r.skipped ?? r.published.join('; ')}`);
   }
 } else if (cmd === 'watch') {
   if (!cfg.channels.length) { console.error('no channels in the config: copy config.example.json to config.json and add yours'); process.exit(1); }

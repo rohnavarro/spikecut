@@ -35,6 +35,24 @@ export function findMoments(input: Inputs, cfg: Config): { moments: Moment[]; pe
   return { moments, peaks };
 }
 
+export const SNAP_MS = 8_000; // how far a cut may move to find the edge of a sentence
+const PAUSE_MS = 500; // a silence this long ends a sentence even when the transcript has no punctuation
+
+/** Moves both cuts to the nearest sentence edge, so nobody is cut off halfway through a phrase. The reaction itself always stays in. */
+export function snapToSpeech(m: Moment, words: Word[]): Moment {
+  const ws = words.filter((w) => w.e > w.s).sort((a, b) => a.s - b.s);
+  const starts = ws.filter((w, i) => !i || w.s - ws[i - 1]!.e >= PAUSE_MS || /[.!?…]$/.test(ws[i - 1]!.w)).map((w) => w.s);
+  const ends = ws.filter((w, i) => i + 1 === ws.length || ws[i + 1]!.s - w.e >= PAUSE_MS || /[.!?…]$/.test(w.w)).map((w) => w.e);
+  const nearest = (list: number[], to: number) => list.filter((t) => Math.abs(t - to) <= SNAP_MS).sort((a, b) => Math.abs(a - to) - Math.abs(b - to))[0];
+  const endsHere = new Set(ends);
+  // a cut that already falls in silence stays where it is
+  const talking = (t: number) => ws.some((w, i) => w.s < t && (endsHere.has(w.e) ? t < w.e : t <= ws[i + 1]!.s));
+  const s = talking(m.startMs) ? nearest(starts.filter((t) => t < m.peakMs), m.startMs) : undefined;
+  const startMs = s === undefined ? m.startMs : Math.max(0, s - 150);
+  const e = talking(m.endMs) ? nearest(ends.filter((t) => t > m.peakMs), m.endMs) : undefined;
+  return { ...m, startMs, endMs: e === undefined ? m.endMs : e + 200 };
+}
+
 export const toMoment = (p: Peak, durationMs = Infinity): Moment => ({
   id: `m${Math.round(p.peakMs / 1000)}`,
   startMs: p.startMs,
