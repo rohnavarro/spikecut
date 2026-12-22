@@ -30,11 +30,13 @@ It runs on a plain CPU. No account, API key or database.
 
 ```mermaid
 flowchart LR
-  V[Video or live channel] --> L[Loudness]
-  V --> C[Chat]
-  V --> S[Speech]
-  L & C & S --> D{Spike?}
-  D -->|yes| K[Cut at sentence edges] --> R[9:16, captions, title] --> J[Your judge, optional] --> O[data/outbox]
+  V["Video or live channel"] --> L["Loudness"]
+  V --> C["Chat"]
+  V --> S["Speech"]
+  L & C & S --> D{"Spike?"}
+  D -->|yes| K["Cut at sentence edges"] --> R["9:16, captions, title"] --> J["Your judge, optional"] --> O["data/outbox"]
+  O ~~~ Z["room for the zoom buttons"]
+  style Z opacity:0
 ```
 
 ## Quick start

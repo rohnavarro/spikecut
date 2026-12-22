@@ -30,11 +30,13 @@ Roda em CPU comum. Sem conta, chave de API ou banco de dados.
 
 ```mermaid
 flowchart LR
-  V[Vídeo ou canal ao vivo] --> L[Volume]
-  V --> C[Chat]
-  V --> S[Fala]
-  L & C & S --> D{Pico?}
-  D -->|sim| K[Corte no limite da frase] --> R[9:16, legenda, título] --> J[Seu juiz, opcional] --> O[data/outbox]
+  V["Vídeo ou canal ao vivo"] --> L["Volume"]
+  V --> C["Chat"]
+  V --> S["Fala"]
+  L & C & S --> D{"Pico?"}
+  D -->|sim| K["Corte no limite da frase"] --> R["9:16, legenda, título"] --> J["Seu juiz, opcional"] --> O["data/outbox"]
+  O ~~~ Z["room for the zoom buttons"]
+  style Z opacity:0
 ```
 
 ## Começando
