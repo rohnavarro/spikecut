@@ -1,16 +1,41 @@
-# spikecut
+<p align="center"><img src="docs/banner.svg" alt="spikecut" width="100%"></p>
 
-**Finds the moments worth clipping in a stream and cuts them into vertical clips.** Works on a recorded video or on a live channel.
+<p align="center"><b>Your stream has five good minutes in it. spikecut finds them and cuts them into vertical clips.</b></p>
 
-[Português](README.pt-BR.md)
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ff6b4a?style=flat-square&labelColor=12121c" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/node-24%2B-5fd4b1?style=flat-square&labelColor=12121c" alt="Node 24+">
+  <img src="https://img.shields.io/badge/npm%20dependencies-0-ffe600?style=flat-square&labelColor=12121c" alt="0 npm dependencies">
+</p>
+
+<p align="center"><a href="#quick-start">Quick start</a> · <a href="#live-channels">Live channels</a> · <a href="#how-it-decides">How it decides</a> · <a href="#what-we-tested">What we tested</a> · <a href="README.pt-BR.md">Português</a></p>
 
 ![On the left, a fake game stream and a chart of its chat; on the right, the vertical clip spikecut made from the spike](docs/demo.gif)
 
-*Everything in this picture is synthetic, and the clip on the right is real output with the default detector. Rebuild it with `python3 docs/demo/make.py`.*
+<p align="center"><sub>Everything here is synthetic, and the clip on the right is real output with the default detector. Rebuild it with <code>python3 docs/demo/make.py</code>.</sub></p>
 
-A six-hour stream has maybe five minutes people would share. spikecut listens for them: chat bursting into laughter, the audio jumping, the streamer saying "oh my god". When several of those agree, it cuts the moment with its setup included, frames it in 9:16, adds word-by-word captions and a title, and drops it in a folder.
+It works on a recorded video or on a live channel. spikecut listens for chat bursting into laughter, the audio jumping, the streamer saying "oh my god". When something spikes, you get a clip with:
+
+- **the setup included**, starting 20 seconds before the reaction
+- **cuts at sentence edges**, when there is a transcript
+- **9:16 framing**, whole frame or facecam on top of the game
+- **word-by-word captions** and a title
 
 It runs on a plain CPU. No account, API key or database.
+
+> [!NOTE]
+> It works best where chat is busy and laughs a lot. In a quiet chat, expect few clips or none. The numbers, good and bad, are in [What we tested](#what-we-tested).
+
+## How it works
+
+```mermaid
+flowchart LR
+  V[Video or live channel] --> L[Loudness]
+  V --> C[Chat]
+  V --> S[Speech]
+  L & C & S --> D{Spike?}
+  D -->|yes| K[Cut at sentence edges] --> R[9:16, captions, title] --> J[Your judge, optional] --> O[data/outbox]
+```
 
 ## Quick start
 
@@ -94,7 +119,7 @@ Outside Docker, `pip install streamlink` and run `node bin/spikecut.ts watch`.
 
 ## How it decides
 
-Everything is counted in 5-second windows and compared with **that same stream's last hour**, using a median-based z-score. A chat with ten people and one with ten thousand follow the same rules.
+Everything is counted in 5-second windows and compared with **that same stream's last hour**, using a median-based z-score. A chat with hundreds of people and one with thousands follow the same rules. Very small chats rarely fire: a laugh spike needs at least 5 laughing messages in one window.
 
 | Signal | Fires when | Can start a clip alone? |
 |---|---|---|
@@ -139,13 +164,18 @@ In December 2026, on real Brazilian streams. Small numbers, so read them as a fi
 | GTA stream | 3 | 2 | The dud was chat laughing at its own joke |
 | Reaction stream | 5 | 5 | Two are neighbouring parts of the same bit |
 
+**Live.** Two real morning streams, one for about 20 minutes (outside Docker, with a small stand-in for streamlink) and one for 24 minutes with the Docker setup above. Capture and chat stayed connected and memory stayed flat, but **neither produced a clip**. Both chats were quiet: the busier one had about 25 messages a minute and never more than 4 laughs in 5 seconds, and the detector asks for 5. So cutting a clip during a real stream has only been tested with a synthetic video played in real time.
+
+<details>
+<summary><b>Missed moments, captions and cost</b></summary>
+
 - Of the five strongest spikes it skipped in each stream, two in total were good moments. Both made chat laugh for less than 10 seconds.
 - No clip started or ended in the middle of a sentence, judging by the transcript.
 - Portuguese captions were readable, but names, slang and words under loud game audio still come out wrong. Read them before posting.
 
-**Live.** Two real morning streams, one for about 20 minutes (outside Docker, with a small stand-in for streamlink) and one for 24 minutes with the Docker setup above. Capture and chat stayed connected and memory stayed flat, but **neither produced a clip**. Both chats were quiet: the busier one had about 25 messages a minute and never more than 4 laughs in 5 seconds, and the detector asks for 5. So cutting a clip during a real stream has only been tested with a synthetic video played in real time.
-
 **Cost.** On 4 cores of a busy home server, capturing a 720p60 channel used about 2% of one core and 100 MB of RAM. Each clip then took about 90 seconds to transcribe and render, with the 2 to 3.5 GB of RAM mentioned above while the model runs.
+
+</details>
 
 **Not tested.** Sessions longer than 30 minutes, several busy channels at once, macOS and Windows.
 
@@ -162,7 +192,7 @@ In December 2026, on real Brazilian streams. Small numbers, so read them as a fi
 - The commands in `judge` and `transcribe` run in your shell. Treat `config.json` as code.
 - Laughter and reaction words come in English, Portuguese and Spanish flavours. Add yours in `chatWords` and `lexicon`.
 
-## Design notes
+## What we learned
 
 These come from running a private, much bigger version of this on real live streams:
 
