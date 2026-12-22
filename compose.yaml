@@ -1,0 +1,19 @@
+# One-off:  docker compose run --rm spikecut run video.mp4
+# Live:     docker compose up -d   (needs config.json with your channels)
+name: spikecut
+services:
+  spikecut:
+    build: .
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 2m # lets the last clip finish
+    user: "${UID:-1000}:${GID:-1000}" # files in data/ belong to you
+    environment:
+      HOME: /tmp
+      HF_HOME: /work/data/models # the speech model is downloaded once
+      SPIKECUT_DATA_DIR: ${SPIKECUT_DATA_DIR:-data}
+      WHISPER_MODEL: ${WHISPER_MODEL:-small}
+      WHISPER_LANGUAGE: ${WHISPER_LANGUAGE:-}
+      WHISPER_THREADS: ${WHISPER_THREADS:-4}
+    volumes:
+      - .:/work

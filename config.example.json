@@ -1,0 +1,14 @@
+{
+  "channels": [
+    { "name": "my-channel", "source": "https://www.twitch.tv/your_channel", "twitchChat": "your_channel" },
+    { "name": "another-one", "source": "https://www.youtube.com/@your_channel/live" }
+  ],
+  "clips": { "max": 5, "minScore": 0.3 },
+  "detector": { "warmupWindows": 24, "hype": 0, "laughOnly": 0 },
+  "lexicon": ["oh my god", "no way", "let's go"],
+  "chatWords": { "laugh": ["my_laugh_emote"], "hype": [], "ignore": [] },
+  "render": { "layout": "fit" },
+  "transcribe": { "command": "python3 scripts/transcribe.py" },
+  "live": { "bufferMinutes": 20, "segmentSeconds": 6 },
+  "publishers": [{ "type": "file", "dir": "outbox" }]
+}

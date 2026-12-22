@@ -1,0 +1,13 @@
+{
+  "name": "spikecut",
+  "version": "0.1.0",
+  "description": "Find the moments worth clipping in a stream (chat, loudness, speech) and cut them into vertical clips.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "spikecut": "bin/spikecut.ts" },
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "test:unit": "node --test test/unit.test.ts"
+  }
+}

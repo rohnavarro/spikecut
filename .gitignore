@@ -1,0 +1,6 @@
+node_modules/
+data/
+config.json
+.env
+*.mp4
+__pycache__/
