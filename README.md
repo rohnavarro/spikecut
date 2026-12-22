@@ -35,8 +35,8 @@ flowchart LR
   V --> S["Speech"]
   L & C & S --> D{"Spike?"}
   D -->|yes| K["Cut at sentence edges"] --> R["9:16, captions, title"] --> J["Your judge, optional"] --> O["data/outbox"]
-  O ~~~ Z["room for the zoom buttons"]
-  style Z opacity:0
+  O ~~~ Z["&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;"]
+  style Z fill:none,stroke:none
 ```
 
 ## Quick start
